@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Prediction Tool</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>Stock Market Prediction Tool</h1>
+    <input type="text" id="symbol" placeholder="Enter stock symbol (e.g., AAPL)" value="AAPL">
+    <button onclick="fetchData()">Analyze</button>
+    <canvas id="chart"></canvas>
+    <div id="prediction">Prediction will appear here.</div>
+    <script src="script.js"></script>
+</body>
+</html> 
+body { font-family: Arial, sans-serif; text-align: center; margin: 20px; }
+#chart { max-width: 800px; margin: 20px auto; }
+#prediction { margin-top: 20px; font-size: 18px; font-weight: bold; }
+const apiKey = 'YOUR_API_KEY'; // Get from Alpha Vantage
+let chart;
+
+async function fetchData() {
+    const symbol = document.getElementById('symbol').value.toUpperCase();
+    const url = `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${symbol}&apikey=${apiKey}`;
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+        const timeSeries = data['Time Series (Daily)'];
+        if (!timeSeries) throw new Error('Invalid symbol or API limit reached.');
+
+        const dates = Object.keys(timeSeries).slice(0, 30).reverse(); // Last 30 days
+        const prices = dates.map(date => parseFloat(timeSeries[date]['4. close']));
+
+        updateChart(dates, prices);
+        predictTrend(prices);
+    } catch (error) {
+        document.getElementById('prediction').innerText = `Error: ${error.message}`;
+    }
+}
+
+function updateChart(dates, prices) {
+    const ctx = document.getElementById('chart').getContext('2d');
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Closing Price',
+                data: prices,
+                borderColor: 'blue',
+                fill: false
+            }]
+        }
+    });
+}
+
+function predictTrend(prices) {
+    // Simple trend analysis: Compare last 5 days' average to previous 5
+    const recent = prices.slice(-5).reduce((a, b) => a + b) / 5;
+    const previous = prices.slice(-10, -5).reduce((a, b) => a + b) / 5;
+    const prediction = recent > previous ? 'Market likely to go UP tomorrow.' : 'Market likely to go DOWN tomorrow.';
+    document.getElementById('prediction').innerText = prediction;}
